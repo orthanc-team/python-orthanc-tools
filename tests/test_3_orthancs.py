@@ -17,7 +17,7 @@ import os
 import logging
 import unittest
 
-from orthanc_tools import OrthancCloner, ClonerMode, OrthancMonitor, OrthancTestDbPopulator, PacsMigrator, IdsMigrator, OrthancComparator, OrthancForwarder, ForwarderMode, ForwarderDestination, OrthancCleaner, OrthancFolderImporter, OrthancSyncher, OrthancFilesChecker
+from orthanc_tools import OrthancCloner, ClonerMode, OrthancMonitor, OrthancTestDbPopulator, PacsMigrator, IdsMigrator, OrthancComparator, OrthancForwarder, ForwarderMode, ForwarderDestination, OrthancCleaner, OrthancFolderImporter, OrthancSyncher, OrthancFilesChecker, OrthancDateRangeCleaner
 
 here = pathlib.Path(__file__).parent.resolve()
 
@@ -818,6 +818,48 @@ class Test3Orthancs(unittest.TestCase):
         self.assertEqual(len(self.oa.studies.get_all_ids()), 1)
         self.assertNotEqual(old_study_id, self.oa.studies.get_all_ids()[0])
 
+    def test_orthanc_cleaner_with_past_studies_without_label(self):
+        self.oa.delete_all_content()
+
+        # We are not able to trick Orthanc to modify the `LastUpdate` value
+        # so let's create studies with dates in the future and
+        # a negative retention period
+
+        # populate Orthanc with and "old" future study...
+        populator = OrthancTestDbPopulator(
+            api_client=self.oa,
+            studies_count=1,
+            series_count=1,
+            instances_count=1,
+            from_study_date=datetime.date.today() + datetime.timedelta(weeks=1),
+            to_study_date=datetime.date.today() + datetime.timedelta(weeks=2)
+        )
+        populator.execute()
+
+        old_study_id = self.oa.studies.get_all_ids()[0]
+
+        # ...and a "recent" future study
+        populator = OrthancTestDbPopulator(
+            api_client=self.oa,
+            studies_count=1,
+            series_count=1,
+            instances_count=1,
+            from_study_date=datetime.date.today() + datetime.timedelta(weeks=14),
+            to_study_date=datetime.date.today() + datetime.timedelta(weeks=16)
+        )
+        populator.execute()
+
+        studies_ids = self.oa.studies.get_all_ids()
+
+        cleaner = OrthancCleaner(api_client=self.oa, execution_time=None,
+                                 labels_file_path=here / "stimuli/labels2.csv")
+
+        cleaner.execute()
+
+        # we would like to check that the recent study is still there and the old one is gone,
+        self.assertEqual(len(self.oa.studies.get_all_ids()), 1)
+        self.assertNotEqual(old_study_id, self.oa.studies.get_all_ids()[0])
+
     def test_orthanc_cleaner_with_future_studies_and_filter_on_modality(self):
         self.oa.delete_all_content()
 
@@ -1317,6 +1359,94 @@ class Test3Orthancs(unittest.TestCase):
                 file_content = file_content.replace("\n", "")
                 self.assertEqual(file_content, '1CT1,CompressedSamples^CT1,20040119,e+1,1.3.6.1.4.1.5962.1.2.1.20040119072730.12322')
 
+    def test_orthanc_date_range_cleaner_with_past_studies(self):
+        self.oa.delete_all_content()
+
+        # populate Orthanc with and old study...
+        populator = OrthancTestDbPopulator(
+            api_client=self.oa,
+            studies_count=1,
+            series_count=1,
+            instances_count=1,
+            from_study_date=datetime.date(1980, 12, 16),
+            to_study_date=datetime.date(1983, 12, 16)
+        )
+        populator.execute()
+
+        old_study_id = self.oa.studies.get_all_ids()[0]
+
+        # ...and a recent study
+        populator = OrthancTestDbPopulator(
+            api_client=self.oa,
+            studies_count=1,
+            series_count=1,
+            instances_count=1,
+            from_study_date=datetime.date.today()-datetime.timedelta(days=5),
+            to_study_date=datetime.date.today()
+        )
+        populator.execute()
+
+        # apply a label to one of the 2 studies. This label is NOT in the csv file
+        studies_ids = self.oa.studies.get_all_ids()
+        self.oa.studies.add_label(studies_ids[0], "LABEL5")
+
+        cleaner = OrthancDateRangeCleaner(api_client=self.oa, from_study_date="19801215", to_study_date="19831217", execution_time=None)
+        cleaner.execute()
+
+        # check that if no correct label found, studies are kept
+        self.assertEqual(len(self.oa.studies.get_all_ids()), 2)
+
+        cleaner.execute()
+
+        # we would like to check that the recent study is still there and the old one is gone,
+        # but given the fact that they have just been uploaded, they should be kept
+        self.assertEqual(len(self.oa.studies.get_all_ids()), 2)
+
+    def test_orthanc_date_range_cleaner_with_future_studies(self):
+        self.oa.delete_all_content()
+
+        # We are not able to trick Orthanc to modify the `LastUpdate` value
+        # so let's create studies with dates in the future and
+        # a negative retention period
+
+        # populate Orthanc with and "old" future study...
+        populator = OrthancTestDbPopulator(
+            api_client=self.oa,
+            studies_count=1,
+            series_count=1,
+            instances_count=1,
+            from_study_date=datetime.date.today() + datetime.timedelta(weeks=3),
+            to_study_date=datetime.date.today() + datetime.timedelta(weeks=4)
+        )
+        populator.execute()
+
+        old_study_id = self.oa.studies.get_all_ids()[0]
+
+        # ...and a "recent" future study
+        populator = OrthancTestDbPopulator(
+            api_client=self.oa,
+            studies_count=1,
+            series_count=1,
+            instances_count=1,
+            from_study_date=datetime.date.today() + datetime.timedelta(weeks=14),
+            to_study_date=datetime.date.today() + datetime.timedelta(weeks=16)
+        )
+        populator.execute()
+
+        studies_ids = self.oa.studies.get_all_ids()
+
+        cleaner = OrthancDateRangeCleaner(
+            api_client=self.oa,
+            from_study_date=datetime.date.today() + datetime.timedelta(weeks=3),
+            to_study_date=datetime.date.today() + datetime.timedelta(weeks=4),
+            min_last_update_age=datetime.timedelta(milliseconds=0),
+            execution_time=None)
+
+        cleaner.execute()
+
+        # we would like to check that the recent study is still there and the old one is gone,
+        self.assertEqual(len(self.oa.studies.get_all_ids()), 1)
+        self.assertNotEqual(old_study_id, self.oa.studies.get_all_ids()[0])
 
 
 if __name__ == '__main__':

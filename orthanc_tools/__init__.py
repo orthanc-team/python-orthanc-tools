@@ -13,6 +13,7 @@ from .orthanc_warmer import OrthancWarmer
 from .label_modifier import LabelModifier
 from .orthanc_syncher import OrthancSyncher
 from .orthanc_files_checker import OrthancFilesChecker
+from .orthanc_date_range_cleaner import OrthancDateRangeCleaner
 
 from .hl7Lib import *
 from .helpers import *

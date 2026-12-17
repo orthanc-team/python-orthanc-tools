@@ -1,3 +1,7 @@
+v 0.24.1
+========
+- Fix in the params of the `hl7_worklist_server_for_orthanc`
+
 v 0.24.0
 ========
 - Added `OrthancDateRangeCleaner`.

@@ -45,7 +45,7 @@ if __name__ == "__main__":
         api_client = None
         if orthanc_user is not None and orthanc_pwd is not None:
             api_client = OrthancApiClient(orthanc_url, user=orthanc_user, pwd=orthanc_pwd)
-        elif orthanc_user is not None:
+        elif orthanc_api_key is not None:
             api_client = OrthancApiClient(orthanc_url, headers={"api-key": orthanc_api_key})
         if api_client is not None:
             worklist_builder = DicomWorklistBuilder(orthanc_client=api_client)

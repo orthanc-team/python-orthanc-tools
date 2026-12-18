@@ -1,4 +1,4 @@
-v 0.24.2
+v 0.24.3
 ========
 - The `OrthancFolderImporter` folder importer now always skips JSON file.
 

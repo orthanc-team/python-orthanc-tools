@@ -177,7 +177,7 @@ class OrthancFolderImporter:
         '''
 
         # Always skip json files since they will be rejected -> that will avoid false errors when, e.g. importing an existing Orthanc storage folder
-        if len(file_content) > 0 and file_content[0] == ord('{'):
+        if len(file_content) > 0 and file_content[0] in [ord('2'), ord('{')]:
             return None
 
         return file_content

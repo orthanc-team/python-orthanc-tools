@@ -1,3 +1,7 @@
+v 0.24.2
+========
+- The `OrthancFolderImporter` folder importer now always skips JSON file.
+
 v 0.24.1
 ========
 - Fix in the params of the `hl7_worklist_server_for_orthanc`

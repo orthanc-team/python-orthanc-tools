@@ -175,6 +175,11 @@ class OrthancFolderImporter:
         file_content: content of the DICOM file, as a buffer of bytes
         output: a buffer of bytes (None to filter out the file)
         '''
+
+        # Always skip json files since they will be rejected -> that will avoid false errors when, e.g. importing an existing Orthanc storage folder
+        if len(file_content) > 0 and file_content[0] == ord('{'):
+            return None
+
         return file_content
 
     def _process_path(self, worker_id):
@@ -284,7 +289,7 @@ if __name__ == '__main__':
     parser.add_argument('--max_retries', type=int, default=8, help='Maximum number of attempts for a file upload.')
     parser.add_argument('--worker_threads_count', type=int, default=1, help='Worker threads count')
     parser.add_argument('--dicomize_pdf', default=False, action='store_true', help='If true, pdf files found will be dicomized and uploaded.')
-
+    
     args = parser.parse_args()
 
     url = os.environ.get("ORTHANC_URL", args.url)
